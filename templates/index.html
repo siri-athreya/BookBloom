@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="BookBloom personal reading tracker">
+  <title>BookBloom — Your reading, in full bloom</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">b</span> bookbloom<span>.</span></a>
+    <p class="side-label">YOUR READING SPACE</p>
+    <a class="nav active" href="{{ url_for('index') }}">▦ &nbsp; My library</a>
+    <div class="quote"><span>✿</span><b>One more chapter.<br>One more world.</b><p>A little reading every day adds up.</p></div>
+    <div class="profile"><span class="avatar">B</span><div><b>My bookshelf</b><small>Personal library</small></div></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><small>YOUR SPACE / <b>MY LIBRARY</b></small><h1>Stories worth <em>keeping.</em></h1><p>A home for the books you're reading, loving and dreaming of.</p></div><div class="date" id="today"></div></header>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="messages">{% for category,message in messages %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+    <section class="stats">
+      <article><span class="icon purple">▤</span><div><small>BOOKS IN LIBRARY</small><strong>{{ counts.total }}</strong></div></article>
+      <article><span class="icon peach">◷</span><div><small>CURRENTLY READING</small><strong>{{ counts.reading }}</strong></div></article>
+      <article><span class="icon green">✿</span><div><small>BOOKS COMPLETED</small><strong>{{ counts.completed }}</strong></div></article>
+      <article><span class="icon blue">☆</span><div><small>ON YOUR WISHLIST</small><strong>{{ counts.want }}</strong></div></article>
+    </section>
+    <section class="library">
+      <div class="section-head"><div><small>THE COLLECTION</small><h2>Your bookshelf <span class="count">{{ books|length }}</span></h2></div>
+        <form class="filters" method="get"><input name="q" value="{{ search }}" placeholder="Search books..." aria-label="Search books">
+          <select name="status" aria-label="Filter status">{% for option in ["All","Want to Read","Reading","Completed"] %}<option value="{{ option }}" {% if status_filter==option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select><button>Filter</button>
+        </form>
+      </div>
+      {% if books %}<div class="book-grid">
+        {% for book in books %}
+        {% set progress = ((book.current_page / book.total_pages * 100)|round|int) if book.total_pages else (100 if book.status=="Completed" else 0) %}
+        <article class="book-card">
+          <div class="cover cover-{{ loop.index0 % 5 }}"><span class="flower">✿</span><b>{{ book.title }}</b><small>{{ book.author }}</small><i>BOOKBLOOM LIBRARY</i></div>
+          <div class="details">
+            <div class="tags"><span>{{ book.genre }}</span><span class="status {{ book.status|lower|replace(' ','-') }}">{{ book.status }}</span></div>
+            <h3>{{ book.title }}</h3><p class="author">by {{ book.author }}</p>
+            {% if book.total_pages %}<div class="progress-label"><span>Reading progress</span><b>{{ progress }}%</b></div><div class="track"><span style="width:{{ progress }}%"></span></div><p class="pages">{{ book.current_page }} of {{ book.total_pages }} pages</p>{% else %}<p class="pages">Page count not provided</p>{% endif %}
+            <details><summary>Update reading details</summary>
+              <form method="post" action="{{ url_for('update_book',book_id=book.id) }}" class="edit-form">
+                <label>Status<select name="status">{% for s in ["Want to Read","Reading","Completed"] %}<option {% if book.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+                <label>Current page<input type="number" name="current_page" min="0" value="{{ book.current_page }}"></label>
+                <label>Rating<select name="rating"><option value="">Not rated</option>{% for n in range(1,6) %}<option value="{{ n }}" {% if book.rating==n %}selected{% endif %}>{{ n }} / 5</option>{% endfor %}</select></label>
+                <label>Notes<textarea name="notes" rows="2" placeholder="Thoughts, favourite lines...">{{ book.notes }}</textarea></label>
+                <button class="save">Save changes</button>
+              </form>
+            </details>
+            {% if book.rating %}<p class="rating">★ {{ book.rating }}/5</p>{% endif %}
+            <form method="post" action="{{ url_for('delete_book',book_id=book.id) }}" onsubmit="return confirm('Remove this book?')"><button class="remove">Remove book</button></form>
+          </div>
+        </article>
+        {% endfor %}
+      </div>{% else %}<div class="empty"><span>✿</span><h3>Your next favourite is waiting.</h3><p>Add a book to start growing your library.</p></div>{% endif %}
+    </section>
+    <section class="add-section"><div><small>MAKE ROOM FOR A NEW STORY</small><h2>Add to your <em>bookshelf.</em></h2><p>Keep your reading list in one lovely little place.</p></div>
+      <form class="add-form" method="post" action="{{ url_for('add_book') }}">
+        <div class="form-row"><label>Book title<input name="title" maxlength="120" placeholder="The book's title" required></label><label>Author<input name="author" maxlength="100" placeholder="Author's name" required></label></div>
+        <div class="form-row"><label>Genre<select name="genre">{% for g in ["Fiction","Fantasy","Mystery","Romance","Thriller","Non-fiction","Biography","Poetry","Other"] %}<option>{{ g }}</option>{% endfor %}</select></label><label>Total pages<input name="total_pages" type="number" min="0" placeholder="Optional"></label></div>
+        <button class="add-button">Add book <span>↗</span></button>
+      </form>
+    </section>
+    <footer>Every book leaves a little magic behind. <span>✿</span></footer>
+  </main>
+</div>
+<script>// Show today's date using the browser's local timezone.
+document.getElementById("today").textContent = new Date().toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"});</script>
+</body></html>
